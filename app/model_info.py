@@ -71,7 +71,7 @@ class ModelInfo(StrictModel):
     schema_version: Literal[1]
     model_version: Text
     artifact_sha256: Hash
-    model_name: Literal["RandomForestClassifier", "XGBClassifier"]
+    model_name: Literal["RandomForestClassifier", "XGBClassifier", "SVC", "LogisticRegression"]
     dataset: Literal["UCI Heart Disease / Cleveland"]
     features: list[str]
     target: dict[str, str]
@@ -133,11 +133,11 @@ def read_release_info(path, artifact=None):
 
 
 def load_snapshot(path):
-    """Load the active RF only; hashes precede deserialization of exact bytes."""
+    """Load an approved RF or logistic release after checking its exact bytes."""
     artifact = path.read_bytes()
     info = read_release_info(path, artifact)
-    if info and info.model_name != "RandomForestClassifier":
-        raise ValueError("Only Random Forest is enabled for prediction")
+    if info and info.model_name not in ("RandomForestClassifier", "LogisticRegression"):
+        raise ValueError("Unsupported active predictor; expected Random Forest or logistic regression")
     pipeline = joblib.load(BytesIO(artifact))
     if not callable(getattr(pipeline, "predict", None)):
         raise ValueError("Missing predict")
@@ -146,7 +146,9 @@ def load_snapshot(path):
         # The trained object, not merely its JSON label, must match the public card.
         from sklearn.ensemble import RandomForestClassifier
         import numpy as np
-        if (not isinstance(classifier, RandomForestClassifier)
+        from sklearn.linear_model import LogisticRegression
+        expected_type = LogisticRegression if info.model_name == 'LogisticRegression' else RandomForestClassifier
+        if (not isinstance(classifier, expected_type)
                 or list(getattr(pipeline, "feature_names_in_", [])) != list(COLUMNS)
                 or not np.array_equal(getattr(classifier, "classes_", []), [0, 1])):
             raise ValueError("Pipeline does not match release")
