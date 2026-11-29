@@ -2,6 +2,14 @@
 
 API FastAPI de disponibilité du service et de prédiction via le pipeline Scikit-learn. La route `POST /predict` suit le schéma de profil défini dans `app/profile.py` et la proposition du [contrat](../CardioScope-APP/docs/contrat-api.md).
 
+## Modèle actif validé par l’équipe
+
+La configuration APP utilise la release `lr-cleveland-v1` de régression logistique.
+Le chargeur accepte les releases Random Forest et LogisticRegression, vérifie les
+empreintes avant désérialisation et contrôle le type réel de l’estimateur.
+RF et XGBoost restent consultables dans le catalogue sans être chargés pour prédire.
+Voir [la procédure de déploiement](../CardioScope-APP/docs/modele-actif-logistique.md).
+
 ## Base de données et migrations (BACKEND #16)
 
 Le [guide PostgreSQL et Alembic](docs/base-donnees.md) décrit la configuration
@@ -233,6 +241,11 @@ Elles ne modifient pas les simulations. Une base indisponible donne 503
 Les tests HTTP de ces routes sont dans `tests/test_history.py` et utilisent une
 base temporaire indépendante.
 ## Catalogue de comparaison
+
+`COMPARISON_REPORT_PATHS` accepte aussi les manifestes JSON de comparaison SVM
+et logistique. Leurs fiches ont `evidence_kind=evaluation_report`, un hash de
+fiche, et aucun hash de pipeline. Elles ne peuvent pas devenir le prédicteur
+actif. Les mesures de test non publiées restent null dans la réponse.
 
 `GET /models` nécessite une session administrateur et renvoie la version active
 et les fiches des versions comparatives vérifiées. `GET /model-info` reste la

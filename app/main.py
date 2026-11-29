@@ -68,7 +68,12 @@ async def lifespan(app: FastAPI):
                 candidate = Path(value.strip()).expanduser()
                 paths.append(candidate if candidate.is_absolute() else BACKEND_ROOT / candidate)
         if app.state.model_info is not None:
-            app.state.model_catalog = load_catalog(app.state.model_info, paths)
+            report_paths = []
+            for value in os.environ.get('COMPARISON_REPORT_PATHS', '').split(','):
+                if value.strip():
+                    report = Path(value.strip()).expanduser()
+                    report_paths.append(report if report.is_absolute() else BACKEND_ROOT/report)
+            app.state.model_catalog = load_catalog(app.state.model_info, paths, report_paths)
     except Exception:
         logging.exception("Catalogue indisponible ; le prédicteur actif reste indépendant")
     yield

@@ -65,6 +65,23 @@ class ModelInfoTests(unittest.TestCase):
             self.assertEqual(response.status_code, 401)
             self.assertEqual(response.json()["error"]["code"], "unauthenticated")
 
+    def test_logistic_release_loads_and_mislabeled_estimator_is_rejected(self):
+        from sklearn.linear_model import LogisticRegression
+        frame = pd.DataFrame([[0]*13, [1]*13, [2]*13, [3]*13], columns=COLUMNS)
+        model = Pipeline([('classifier', LogisticRegression())]).fit(frame, [0, 0, 1, 1])
+        joblib.dump(model, self.path)
+        self.metadata['model'] = 'LogisticRegression'
+        self.write_release()
+        predictor, info = load_snapshot(self.path)
+        self.assertEqual(info.model_name, 'LogisticRegression')
+        self.assertEqual(list(predictor.predict(frame)), [0, 0, 1, 1])
+        from app.model_catalog import load_catalog
+        self.assertEqual(load_catalog(info, []).active_model_version, info.model_version)
+        self.metadata['model'] = 'RandomForestClassifier'
+        self.write_release()
+        with self.assertRaisesRegex(ValueError, 'Pipeline does not match release'):
+            load_snapshot(self.path)
+
     def test_legacy_prediction_retained_but_card_unavailable(self):
         (self.root / "release.json").unlink()
         self.assertIsNone(load_snapshot(self.path)[1])
